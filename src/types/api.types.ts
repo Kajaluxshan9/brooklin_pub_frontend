@@ -128,6 +128,8 @@ export interface Event {
   isActive: boolean;
   imageUrls: string[];
   ticketLink?: string | null;
+  showInPopup?: boolean;
+  popupButtonText?: string | null;
   createdAt: string;
   updatedAt: string;
 }

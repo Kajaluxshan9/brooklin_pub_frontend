@@ -21,6 +21,7 @@ import { getImageUrl } from "../services/api";
 import type { Event } from "../types/api.types";
 import Callicon from "../components/icons/CalendarIcon";
 import SocialMedia from "../components/common/SocialFloatingMenu";
+import { renderBold } from "../lib/formatText";
 
 // Format event date - display directly as stored (already in EST)
 const formatEventDate = (dateString: string): string => {
@@ -483,7 +484,7 @@ const DiagonalEventItem = ({
                     }),
               }}
             >
-              {event.description}
+              {renderBold(event.description)}
             </Typography>
           </AnimatePresence>
         </Box>

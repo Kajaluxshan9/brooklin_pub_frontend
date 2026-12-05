@@ -22,8 +22,9 @@ import { useNavigate } from "react-router-dom";
 import { gsap } from "gsap";
 import { useApiWithCache } from "../hooks/useApi";
 import { specialsService } from "../services/specials.service";
+import { eventsService } from "../services/events.service";
 import { getImageUrl } from "../services/api";
-import type { Special, DayOfWeek } from "../types/api.types";
+import type { Special, Event, DayOfWeek } from "../types/api.types";
 import PromoSubscribeImg from "../assets/images/Landing page/promo-subscribe.jpg";
 
 // Transform Special to popup card format
@@ -32,6 +33,8 @@ interface PopupCard {
   popupImg: string;
   type: string;
   isPromo?: boolean;
+  linkUrl?: string;
+  linkText?: string;
 }
 
 // Session storage key for popup visibility
@@ -40,6 +43,15 @@ const POPUP_SESSION_KEY = "brooklin_popup_shown";
 // Get current day of week in lowercase (based on Canadian EST timezone)
 // "Today" is always the pub's day in Toronto (DST-aware), not the visitor's device day
 const getCurrentDayOfWeek = (): DayOfWeek => getTorontoNow().dayKey as DayOfWeek;
+
+// Check if an event is flagged for the popup and within its display window
+const shouldShowEventInPopup = (event: Event): boolean => {
+  if (!event.isActive || !event.showInPopup) return false;
+  const now = new Date();
+  if (event.displayStartDate && now < new Date(event.displayStartDate)) return false;
+  if (event.displayEndDate && now > new Date(event.displayEndDate)) return false;
+  return true;
+};
 
 // Check if a special should be shown in the popup
 // Only show: seasonal, game_time, chef, and current day's daily special
@@ -477,9 +489,34 @@ const Home = () => {
     () => specialsService.getActiveSpecials()
   );
 
-  // Filter specials for popup display
+  // Fetch active events (those flagged "showInPopup" appear in the popup)
+  const { data: eventsData } = useApiWithCache<Event[]>(
+    "active-events-popup",
+    () => eventsService.getActiveEvents()
+  );
+
+  // Filter events + specials for popup display
   const popupCards = useMemo((): PopupCard[] => {
     const cards: PopupCard[] = [];
+
+    // Featured events first — one slide per event image
+    if (eventsData && eventsData.length > 0) {
+      eventsData.filter(shouldShowEventInPopup).forEach((event) => {
+        const images = (event.imageUrls || []).filter(Boolean);
+        const linkUrl = event.ticketLink || undefined;
+        const linkText = event.popupButtonText?.trim() || "Get Your Tickets";
+        if (images.length === 0) return;
+        images.forEach((img) => {
+          cards.push({
+            title: event.title,
+            popupImg: getImageUrl(img),
+            type: "event",
+            linkUrl,
+            linkText,
+          });
+        });
+      });
+    }
 
     if (specialsData && specialsData.length > 0) {
       cards.push(
@@ -503,7 +540,7 @@ const Home = () => {
     });
 
     return cards;
-  }, [specialsData]);
+  }, [specialsData, eventsData]);
 
   const [showSlideshow, setShowSlideshow] = useState(false);
   const [slideshowIndex, setSlideshowIndex] = useState(0);
@@ -922,12 +959,23 @@ const Home = () => {
                       }}
                       transition={{ duration: 0.5, ease: "easeInOut" }}
                       onClick={
-                        card.isPromo && idx === slideshowIndex
-                          ? (e) => {
-                              e.stopPropagation();
-                              handlePromoCardClick();
-                            }
-                          : undefined
+                        idx !== slideshowIndex
+                          ? undefined
+                          : card.isPromo
+                            ? (e) => {
+                                e.stopPropagation();
+                                handlePromoCardClick();
+                              }
+                            : card.linkUrl
+                              ? (e) => {
+                                  e.stopPropagation();
+                                  window.open(
+                                    card.linkUrl,
+                                    "_blank",
+                                    "noopener,noreferrer",
+                                  );
+                                }
+                              : undefined
                       }
                       style={{
                         position: "absolute",
@@ -935,7 +983,8 @@ const Home = () => {
                         width: "100%",
                         height: "100%",
                         objectFit: "contain",
-                        cursor: card.isPromo ? "pointer" : "default",
+                        cursor:
+                          card.isPromo || card.linkUrl ? "pointer" : "default",
                         pointerEvents:
                           idx === slideshowIndex ? "auto" : "none",
                       }}
@@ -1135,6 +1184,33 @@ const Home = () => {
                     paddingBottom: isMobile ? "env(safe-area-inset-bottom)" : 0,
                   }}
                 >
+                  {popupCards[slideshowIndex]?.linkUrl && (
+                    <motion.a
+                      href={popupCards[slideshowIndex].linkUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={(e) => e.stopPropagation()}
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.96 }}
+                      style={{
+                        display: "inline-block",
+                        marginBottom: isMobile ? "10px" : "12px",
+                        padding: isMobile ? "12px 28px" : "12px 36px",
+                        borderRadius: "999px",
+                        background:
+                          "linear-gradient(135deg, #D9A756 0%, #B08030 100%)",
+                        color: "#FFFDFB",
+                        fontFamily: '"Inter", sans-serif',
+                        fontWeight: 700,
+                        fontSize: isMobile ? "0.9rem" : "0.95rem",
+                        letterSpacing: "0.04em",
+                        textDecoration: "none",
+                        boxShadow: "0 8px 24px rgba(217,167,86,0.35)",
+                      }}
+                    >
+                      {popupCards[slideshowIndex].linkText}
+                    </motion.a>
+                  )}
                   <p
                     style={{
                       margin: 0,

@@ -14,6 +14,7 @@ import { eventsService } from "../../services/events.service";
 import { getImageUrl } from "../../services/api";
 import type { Event } from "../../types/api.types";
 import MenuBackground from "../menu/MenuBackground";
+import { renderBold } from "../../lib/formatText";
 
 // --- Utility Functions ---
 
@@ -693,7 +694,7 @@ const EventsSection = () => {
                           overflow: "hidden",
                         }}
                       >
-                        {event.description}
+                        {renderBold(event.description)}
                       </Typography>
                     )}
 
